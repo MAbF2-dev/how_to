@@ -1,0 +1,189 @@
+Setting up a Minecraft Bedrock Server (https://pimylifeup.com/ubuntu-minecraft-bedrock-server/)
+sudo apt update
+sudo apt install curl wget unzip jq screen openssl -y
+
+wget http://archive.ubuntu.com/ubuntu/pool/main/o/openssl/libssl1.1_1.1.1f-1ubuntu2_amd64.deb -O libssl1.1.deb
+sudo dpkg -i libssl1.1.deb
+rm libssl1.1.deb
+
+sudo useradd -m mcserver
+sudo usermod -a -G mcserver $USER
+logout
+
+sudo mkdir -p /home/mcserver/minecraft_bedrock
+
+Installing the Minecraft Bedrock Server
+DOWNLOAD_URL="$(curl -s https://net-secondary.web.minecraft-services.net/api/v1.0/download/links | jq -r '.result.links[] | select(.downloadType=="serverBedrockLinux") | .downloadUrl')"
+sudo wget -U "Mozilla/4.0 (compatible; MSIE 6.0; Windows NT 5.1; BEDROCK-UPDATER)" $DOWNLOAD_URL -O /home/mcserver/minecraft_bedrock/bedrock-server.zip
+sudo unzip /home/mcserver/minecraft_bedrock/bedrock-server.zip -d /home/mcserver/minecraft_bedrock/
+sudo rm /home/mcserver/minecraft_bedrock/bedrock-server.zip
+
+sudo chown -R mcserver: /home/mcserver/
+
+Configuring your Minecraft Bedrock Server
+sudo nano /home/mcserver/minecraft_bedrock/server.properties
+  server-name=Dedicated server
+  gamemode=survival “survival“ “creative“ or “adventure“
+  difficulty=easy “peaceful“ “easy“ “normal“ or “hard“
+  max-players=10
+  allow-list=false
+  view-distance=32
+  tick-distance=4
+  player-idle-timeout=30
+  level-name=Bedrock level
+  level-seed=
+
+Starting up your Minecraft Bedrock Server
+cd /home/mcserver/minecraft_bedrock/
+sudo LD_LIBRARY_PATH=. ./bedrock_server
+
+sudo nano /home/mcserver/minecraft_bedrock/start_server.sh
+  #!/usr/bin/env bash
+  SERVER_PATH=/home/mcserver/minecraft_bedrock/
+
+  /usr/bin/screen -dmS mcbedrock /bin/bash -c "LD_LIBRARY_PATH=$SERVER_PATH ${SERVER_PATH}bedrock_server"
+  /usr/bin/screen -rD mcbedrock -X multiuser on
+  /usr/bin/screen -rD mcbedrock -X acladd root
+
+sudo chmod +x /home/mcserver/minecraft_bedrock/start_server.sh
+
+sudo nano /home/mcserver/minecraft_bedrock/stop_server.sh
+  #!/usr/bin/env bash
+  /usr/bin/screen -Rd mcbedrock -X stuff "stop \r"
+  
+sudo chmod +x /home/mcserver/minecraft_bedrock/stop_server.sh
+
+sudo chown -R mcserver: /home/mcserver/
+
+sudo nano /etc/systemd/system/mcbedrock.service
+  [Unit]
+  Description=Minecraft Bedrock Server
+  Wants=network-online.target
+  After=network-online.target
+
+  [Service]
+  Type=forking
+  User=mcserver
+  Group=mcserver
+  ExecStart=/usr/bin/bash /home/mcserver/minecraft_bedrock/start_server.sh
+  ExecStop=/usr/bin/bash /home/mcserver/minecraft_bedrock/stop_server.sh
+  WorkingDirectory=/home/mcserver/minecraft_bedrock/
+  Restart=always
+  TimeoutStartSec=600
+
+  [Install]
+  WantedBy=multi-user.target
+
+sudo systemctl enable mcbedrock
+sudo systemctl start mcbedrock
+
+sudo systemctl start mcbedrock
+sudo systemctl stop mcbedrock
+sudo systemctl enable mcbedrock
+sudo systemctl disable mcbedrock
+sudo systemctl status mcbedrock
+
+sudo screen -r mcserver/mcbedrock
+
+
+Updating the Minecraft Bedrock Server
+sudo systemctl stop mcbedrock
+sudo cp /home/mcserver/minecraft_bedrock/server.properties /home/mcserver/server.properties.bkup
+DOWNLOAD_URL="$(curl -s https://net-secondary.web.minecraft-services.net/api/v1.0/download/links | jq -r '.result.links[] | select(.downloadType=="serverBedrockLinux") | .downloadUrl')"
+sudo wget -U "Mozilla/4.0 (compatible; MSIE 6.0; Windows NT 5.1; BEDROCK-UPDATER)" $DOWNLOAD_URL -O /home/mcserver/minecraft_bedrock/bedrock-server.zip
+sudo unzip -o /home/mcserver/minecraft_bedrock/bedrock-server.zip -d /home/mcserver/minecraft_bedrock/
+sudo rm /home/mcserver/minecraft_bedrock/bedrock-server.zip
+sudo mv /home/mcserver/server.properties.bkup /home/mcserver/minecraft_bedrock/server.properties
+sudo chown -R mcserver:mcserver /home/mcserver/
+sudo systemctl start mcbedrock
+
+
+
+
+Setting up a Minecraft Java Edition Server (https://pimylifeup.com/ubuntu-minecraft-server-java/)
+
+Installing the Minecraft Java Edition Server
+sudo apt update
+sudo apt upgrade
+
+sudo apt install openjdk-XX-jre-headless curl wget grep screen
+
+java --version
+
+sudo useradd -m mcserver
+
+sudo usermod -a -G mcserver $USER
+
+logout
+
+sudo mkdir -p /home/mcserver/minecraft
+
+cd /home/mcserver/minecraft
+
+DOWNLOAD_URL=$(curl -H "Accept-Encoding: identity" -H "Accept-Language: en" -s -L -A "Mozilla/4.0 (compatible; MSIE 6.0; Windows NT 5.1; JAVA-UPDATER)" https://www.minecraft.net/en-us/download/server | grep -o 'https.*server\.jar')
+
+sudo wget -U "Mozilla/4.0 (compatible; MSIE 6.0; Windows NT 5.1; JAVA-UPDATER)" $DOWNLOAD_URL -O ./server.jar
+
+sudo chown -R mcserver: /home/mcserver
+
+sudo java -Xms1024M -Xmx2048M -jar ./server.jar nogui
+
+sudo nano eula.txt
+  eula=false => eula=TRUE
+
+sudo java -Xms1024M -Xmx2048M -jar ./server.jar nogui
+  
+Configuring your Minecraft Java Edition Server
+op username
+
+/time set 0
+
+sudo nano /home/mcserver/minecraft/server.properties
+
+Starting the Minecraft Java Edition Server on Boot
+
+sudo nano /home/mcserver/minecraft/start_server.sh
+#!/usr/bin/env bash
+
+/usr/bin/screen -dmS mcjava /usr/bin/java -Xms1024M -Xmx2048M -jar /home/mcserver/minecraft/server.jar nogui
+/usr/bin/screen -rD mcjava -X multiuser on
+/usr/bin/screen -rD mcjava -X acladd root
+
+sudo chmod +x /home/mcserver/minecraft/start_server.sh
+
+sudo nano /home/mcserver/minecraft/stop_server.sh
+#!/usr/bin/env bash
+
+/usr/bin/screen -Rd mcjava -X stuff "stop \r"
+
+sudo chmod +x /home/mcserver/minecraft/stop_server.sh
+
+Correcting Permissions for your Minecraft Java Edition Server
+sudo chown -R mcserver:mcserver /home/mcserver/
+
+Creating the Service File
+sudo nano /etc/systemd/system/minecraftserver.service
+  [Unit]
+  Description=Minecraft Server
+  Wants=network-online.target
+  After=network-online.target
+
+  [Service]
+  Type=forking
+  User=mcserver
+  Group=mcserver
+  WorkingDirectory=/home/mcserver/minecraft/
+  ExecStart=/usr/bin/bash /home/mcserver/minecraft/start_server.sh
+  ExecStop=/usr/bin/bash /home/mcserver/minecraft/stop_server.sh
+  Restart=always
+  TimeoutStartSec=600
+
+  [Install]
+  WantedBy=multi-user.target
+
+Starting up the Server
+sudo systemctl enable minecraftserver.service
+
+sudo systemctl start minecraftserver.service
+
+
